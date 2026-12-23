@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Threehalves Swarm — Grassy Hills Boids &amp; Gait Explorer</title>
+  <style>
+    :root {
+      --bg-panel: rgba(15, 20, 28, 0.78);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f3f6fb;
+      --muted: #a6b4c8;
+      --accent: #7ee081;
+      --accent2: #ffd166;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #8ec5ea;
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      user-select: none;
+    }
+    #canvas-host {
+      position: fixed;
+      inset: 0;
+    }
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: radial-gradient(circle at 50% 40%, #24384e, #101822);
+      z-index: 50;
+      transition: opacity 0.45s ease;
+    }
+    #loading-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loader-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .loader-bar-wrap {
+      width: 280px;
+      height: 8px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #loader-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.12s ease;
+    }
+    #loader-status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Main control HUD */
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      width: 336px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hud-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .hud-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .hud-tag {
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(126, 224, 129, 0.14);
+      border: 1px solid rgba(126, 224, 129, 0.35);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    label.field-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .val-highlight {
+      color: var(--accent2);
+      font-weight: 700;
+    }
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(25, 34, 48, 0.95);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+    select:focus {
+      border-color: var(--accent);
+    }
+    .gait-meta {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #d7e2f0;
+    }
+    .gait-beats {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent2);
+      margin-bottom: 3px;
+    }
+
+    /* Live footfall rhythm strip */
+    .footfall-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hoof-pills {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .hoof-pill {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 0;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: background 0.06s, color 0.06s, transform 0.06s;
+    }
+    .hoof-pill.active {
+      background: rgba(126, 224, 129, 0.88);
+      color: #0b1610;
+      border-color: #a9f5ab;
+      transform: translateY(1px);
+    }
+    #gait-strip {
+      width: 100%;
+      height: 50px;
+      border-radius: 8px;
+      background: rgba(9, 13, 20, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: block;
+    }
+
+    .swarm-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .swarm-row input[type="range"] {
+      flex: 1;
+    }
+    .swarm-row input[type="number"] {
+      width: 54px;
+      padding: 4px 6px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(25, 34, 48, 0.95);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .row > * { flex: 1; }
+    button {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    button.on {
+      background: rgba(126, 224, 129, 0.24);
+      border-color: var(--accent);
+      color: #d9ffe0;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Bottom telemetry + controls hint */
+    #controls-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      z-index: 10;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    kbd {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 11px;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #speedo {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      text-align: right;
+      z-index: 10;
+      min-width: 134px;
+    }
+    #speed-val {
+      font-size: 24px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      line-height: 1.1;
+    }
+    #speed-unit {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    #elev-val {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--accent2);
+      font-variant-numeric: tabular-nums;
+    }
+    #herd-val {
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    #credit {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      z-index: 10;
+    }
+    #credit a {
+      color: var(--text);
+      text-decoration: none;
+      border-bottom: 1px dotted rgba(255,255,255,0.4);
+    }
+    #credit a:hover {
+      color: var(--accent);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-host"></div>
+
+  <div id="loading-overlay">
+    <div class="loader-title">Threehalves Swarm — Grassy Hills</div>
+    <div class="loader-bar-wrap"><div id="loader-bar"></div></div>
+    <div id="loader-status">Loading URDF &amp; 33 shared visual meshes...</div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-header">
+      <div class="hud-title">Threehalves Swarm</div>
+      <span class="hud-tag">BOIDS + IK</span>
+    </div>
+
+    <div>
+      <label class="field-label" for="gait-select">
+        <span>Gait Selection</span>
+        <span>Keys 1–9</span>
+      </label>
+      <select id="gait-select"></select>
+    </div>
+
+    <div class="gait-meta">
+      <div class="gait-beats" id="gait-beats"></div>
+      <div id="gait-desc"></div>
+    </div>
+
+    <div>
+      <label class="field-label" for="swarm-slider">
+        <span>Boids Swarm Size</span>
+        <span class="val-highlight" id="swarm-label">10 Threehalves</span>
+      </label>
+      <div class="swarm-row">
+        <input id="swarm-slider" type="range" min="1" max="30" step="1" value="10" />
+        <input id="swarm-num" type="number" min="1" max="30" value="10" />
+      </div>
+    </div>
+
+    <div class="footfall-box">
+      <label class="field-label">
+        <span>Lead Hoof Rhythm</span>
+        <span>Stance = Green</span>
+      </label>
+      <div class="hoof-pills">
+        <div class="hoof-pill" id="pill-FL">FL</div>
+        <div class="hoof-pill" id="pill-FR">FR</div>
+        <div class="hoof-pill" id="pill-RL">RL</div>
+        <div class="hoof-pill" id="pill-RR">RR</div>
+      </div>
+      <canvas id="gait-strip" width="300" height="50"></canvas>
+    </div>
+
+    <div>
+      <label class="field-label" for="cadence-slider">
+        <span>Speed &amp; Cadence</span>
+        <span id="cadence-label">1.00×</span>
+      </label>
+      <input id="cadence-slider" type="range" min="0.45" max="1.65" step="0.05" value="1.0" />
+    </div>
+
+    <div class="row">
+      <button id="btn-cruise" class="on">Auto-Cruise: ON</button>
+      <button id="btn-cam">Cam: Herd 3/4</button>
+    </div>
+
+    <div class="row">
+      <button id="btn-livery">Finish: Mixed</button>
+      <button id="btn-sync">Cadence: Organic</button>
+    </div>
+
+    <div class="row">
+      <button id="btn-reset">Reset Herd</button>
+    </div>
+  </div>
+
+  <div id="speedo">
+    <div id="speed-val">0.0</div>
+    <div id="speed-unit">m/s · <span id="kmh-val">0.0</span> km/h</div>
+    <div id="elev-val">Elev 0.0 m</div>
+    <div id="herd-val">Herd: 10 boids</div>
+  </div>
+
+  <div id="controls-bar">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> Lead Herd</span>
+    <span><kbd>Shift</kbd> Boost</span>
+    <span><kbd>Space</kbd> Cruise</span>
+    <span><kbd>C</kbd> Camera</span>
+    <span><kbd>Drag</kbd> Orbit · <kbd>Scroll</kbd> Zoom</span>
+  </div>
+
+  <div id="credit">
+    Model: <a href="https://github.com/SatyressRobotics/Public" target="_blank" rel="noopener">Satyress Robotics Threehalves V12</a> (CC BY-NC-SA 4.0)
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
