@@ -1,0 +1,8 @@
+/target
+/sim/.venv
+/sim/__pycache__
+/out
+/recordings
+*.mcap
+*.mp4
+*.sock

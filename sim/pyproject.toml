@@ -1,0 +1,23 @@
+[project]
+name = "threehalves-sim"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "genesis-world>=1.6.0",
+  "gs-nyx",
+  "torch",
+  "torchvision",
+  "numpy",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }

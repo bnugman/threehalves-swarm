@@ -1,0 +1,43 @@
+[package]
+name = "threehalves-swarm"
+version = "0.1.0"
+edition = "2024"
+default-run = "threehalves-swarm"
+
+[lib]
+name = "threehalves_swarm"
+path = "src/lib.rs"
+doctest = false
+
+[[bin]]
+name = "threehalves-swarm"
+path = "src/main.rs"
+
+[[bin]]
+name = "xtask"
+path = "src/xtask.rs"
+
+[[bin]]
+name = "ctl"
+path = "src/ctl.rs"
+
+[dependencies]
+base64 = "0.22"
+chrono = "0.4"
+clap = { version = "4.5", features = ["derive"] }
+env_logger = "0.11"
+foxglove-ws = "0.2.2"
+log = "0.4"
+mcap = "0.7.0"
+nalgebra = "0.34"
+prost = "0.12"
+prost-types = "0.12"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+tokio = { version = "1.0", features = ["full"] }
+urdf-rs = "0.7"
+warp = "0.3"
+
+[build-dependencies]
+prost-build = "0.12"

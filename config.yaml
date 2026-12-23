@@ -1,0 +1,121 @@
+# Single source of truth for threehalves-swarm.
+# Exported into target/plant/plant.urdf and target/plant/plant.json via `cargo xtask sim-plant`.
+
+robot:
+  urdf_path: "../SatyressPublic/urdf/threehalves_v12.urdf"
+  symmetry_y: -0.240
+  # Measured sole contact centroids in each *_lower_leg link frame (meters)
+  hoof_sole_local:
+    FL: [-0.025690, 0.461029, 0.113037]
+    FR: [ 0.025690, 0.461029, 0.113037]
+    RL: [-0.025690, 0.461029, 0.113037]
+    RR: [ 0.025690, 0.461029, 0.113037]
+
+sim:
+  dt_s: 0.002              # 500 Hz control & plant step
+  substeps: 2              # 1000 Hz internal rigid-body substeps
+  spawn_pos: [0.0, 0.0, 0.902]
+  ground_friction: 1.0
+  # Optional primitive sphere at each hoof sole if hull contact chatters (0.0 = raw convex hull)
+  hoof_contact_sphere_radius: 0.0
+  default_armature: 0.02
+  default_damping: 1.5
+  default_frictionloss: 0.2
+
+# Actuator group overrides (replacing placeholder URDF effort=50, velocity=10).
+# Order of 30 actuated joints is canonical and fixed in src/model/mod.rs.
+actuators:
+  torso_pitch:
+    effort_nm: 250.0
+    velocity_rad_s: 6.0
+    kp: 1200.0
+    kd: 60.0
+    armature: 0.08
+    damping: 2.0
+  torso_roll_yaw:
+    effort_nm: 160.0
+    velocity_rad_s: 8.0
+    kp: 600.0
+    kd: 35.0
+    armature: 0.05
+    damping: 1.5
+  head:
+    effort_nm: 30.0
+    velocity_rad_s: 12.0
+    kp: 80.0
+    kd: 6.0
+    armature: 0.01
+    damping: 0.3
+  leg_hip_roll:
+    effort_nm: 220.0
+    velocity_rad_s: 10.0
+    kp: 900.0
+    kd: 45.0
+    armature: 0.05
+    damping: 2.0
+  leg_hip_pitch:
+    effort_nm: 300.0
+    velocity_rad_s: 12.0
+    kp: 1200.0
+    kd: 60.0
+    armature: 0.06
+    damping: 2.5
+  leg_knee:
+    effort_nm: 300.0
+    velocity_rad_s: 12.0
+    kp: 1200.0
+    kd: 60.0
+    armature: 0.06
+    damping: 2.5
+  arm_shoulder:
+    effort_nm: 80.0
+    velocity_rad_s: 10.0
+    kp: 180.0
+    kd: 14.0
+    armature: 0.02
+    damping: 0.6
+  arm_elbow:
+    effort_nm: 60.0
+    velocity_rad_s: 12.0
+    kp: 120.0
+    kd: 10.0
+    armature: 0.015
+    damping: 0.4
+  arm_wrist:
+    effort_nm: 25.0
+    velocity_rad_s: 15.0
+    kp: 50.0
+    kd: 4.0
+    armature: 0.005
+    damping: 0.2
+
+stand:
+  # Nominal standing pose: slight knee bend + zero hip roll bias (or gentle stance width)
+  # Base z height above hoof soles (rest q=0 is 0.898 m).
+  body_height_m: 0.875
+  hip_roll_outward_deg: 0.0
+  com_x_shift_m: 0.0
+  com_y_shift_m: 0.0
+  # Gentle attitude stabilization around nominal stand
+  attitude_kp_roll: 0.15
+  attitude_kd_roll: 0.03
+  attitude_kp_pitch: 0.15
+  attitude_kd_pitch: 0.03
+
+governor:
+  soft_limit_margin_rad: 0.02      # Cushion inside URDF hard stops
+  max_base_tilt_deg: 30.0          # Trip if roll or pitch exceeds this
+  min_base_height_m: 0.45          # Trip on collapse/fall
+  max_mimic_drift_deg: 2.5         # Trip if any 4-bar mimic drifts from torso_pitch
+  velocity_limit_scale: 1.0
+  torque_limit_scale: 1.0
+  max_command_step_rad: 0.25       # Max per-tick reference jump before soft-clamping
+
+runtime:
+  control_hz: 500
+  foxglove_hz: 30
+  foxglove_ws_port: 8765
+  asset_http_port: 8000
+  ctl_socket: "/tmp/threehalves-swarm-ctl.sock"
+  plant_socket: "/tmp/threehalves-swarm-plant.sock"
+  recordings_dir: "recordings"
