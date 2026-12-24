@@ -323,10 +323,16 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
       }
     }
+  </script>
+  <script>
+    window.addEventListener('error', (e) => {
+      const el = document.getElementById('loader-status');
+      if (el && e?.message) el.textContent = 'Load error: ' + e.message;
+    });
   </script>
 </head>
 <body>
